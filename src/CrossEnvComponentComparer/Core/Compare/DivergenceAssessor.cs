@@ -39,8 +39,8 @@ namespace CrossEnvComponentComparer.Core.Compare
                 a.Level = DivergenceLevel.None;
                 a.SafeToDeploy = a.MissingCount == 0 && a.UnverifiedCount == 0;
                 a.Headline = a.MissingCount == 0 && a.UnverifiedCount == 0
-                    ? $"Aligned: all {a.FoundCount} environments have the same version"
-                    : $"Aligned where present: {a.FoundCount} environment(s) share the same version";
+                    ? $"All {a.FoundCount} environments have the same version"
+                    : $"Same version wherever present ({a.FoundCount} of {a.TotalEnvironments} environments)";
                 a.Detail = a.SafeToDeploy
                     ? "The component is identical everywhere. It is considered safe to deploy."
                     : "Every environment that has the component has the same version. Check the environments where it is missing or could not be verified before deploying.";
@@ -64,7 +64,7 @@ namespace CrossEnvComponentComparer.Core.Compare
                 a.Level = DivergenceLevel.Low;
             }
 
-            a.Headline = $"Diverged: {groups.Count} versions across {a.FoundCount} environments ({a.Level} divergence)";
+            a.Headline = $"{groups.Count} versions across {a.FoundCount} environments ({a.Level.ToString().ToLowerInvariant()} divergence)";
             a.Detail = "Deploying this component from one environment to another may overwrite environment-specific changes " +
                        "or cause unintended impacts. Review the differences and the deployment impact before deploying.";
             AddQualifiers(a);

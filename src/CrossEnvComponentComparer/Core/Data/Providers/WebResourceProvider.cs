@@ -58,7 +58,6 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
                 TopCount = max,
             };
             q.AddOrder("name", OrderType.Ascending);
-            q.Criteria.AddCondition("ishidden", ConditionOperator.Equal, false);
             if (!string.IsNullOrWhiteSpace(text))
             {
                 var like = "%" + QueryHelper.Escape(text.Trim()) + "%";

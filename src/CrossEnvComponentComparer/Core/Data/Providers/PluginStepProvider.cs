@@ -31,17 +31,12 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {
-            var q = BaseQuery(new ColumnSet("sdkmessageprocessingstepid", "name", "description", "modifiedon", "ismanaged"));
+            var q = BaseQuery(new ColumnSet("sdkmessageprocessingstepid", "name", "description", "modifiedon", "ismanaged"), scope?.Table);
             q.TopCount = max;
             q.AddOrder("name", OrderType.Ascending);
             if (!string.IsNullOrWhiteSpace(text))
             {
                 q.Criteria.AddCondition("name", ConditionOperator.Like, "%" + QueryHelper.Escape(text.Trim()) + "%");
-            }
-
-            if (!string.IsNullOrWhiteSpace(scope?.Table))
-            {
-                q.LinkEntities[0].LinkCriteria.AddCondition("primaryobjecttypecode", ConditionOperator.Equal, scope.Table.Trim().ToLowerInvariant());
             }
 
             return service.RetrieveMultiple(q).Entities.Select(e => new ComponentCandidate
@@ -57,24 +52,26 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
 
         public IReadOnlyList<ComponentDefinition> Retrieve(IOrganizationService service, ComponentQuery query, NormalizationOptions options)
         {
-            var q = BaseQuery(new ColumnSet(Columns));
+            var q = BaseQuery(new ColumnSet(Columns), query.Table);
             q.Criteria.AddCondition("name", ConditionOperator.Equal, query.Name?.Trim());
-            if (!string.IsNullOrWhiteSpace(query.Table))
-            {
-                q.LinkEntities[0].LinkCriteria.AddCondition("primaryobjecttypecode", ConditionOperator.Equal, query.Table.Trim().ToLowerInvariant());
-            }
-
             return QueryHelper.ByIdOrKey(service, q, "sdkmessageprocessingstepid", query.PreferredId)
                 .Select(step => Build(step, RetrieveImages(service, step.Id)))
                 .ToList();
         }
 
-        private static QueryExpression BaseQuery(ColumnSet columns)
+        /// <summary>Step query joined to its message filter (for the table). With a table, only steps on that table match.</summary>
+        private static QueryExpression BaseQuery(ColumnSet columns, string table)
         {
             var q = new QueryExpression("sdkmessageprocessingstep") { ColumnSet = columns };
-            var filter = q.AddLink("sdkmessagefilter", "sdkmessagefilterid", "sdkmessagefilterid", JoinOperator.LeftOuter);
+            var hasTable = !string.IsNullOrWhiteSpace(table);
+            var filter = q.AddLink("sdkmessagefilter", "sdkmessagefilterid", "sdkmessagefilterid", hasTable ? JoinOperator.Inner : JoinOperator.LeftOuter);
             filter.EntityAlias = "filter";
             filter.Columns = new ColumnSet("primaryobjecttypecode", "secondaryobjecttypecode");
+            if (hasTable)
+            {
+                filter.LinkCriteria.AddCondition("primaryobjecttypecode", ConditionOperator.Equal, table.Trim().ToLowerInvariant());
+            }
+
             return q;
         }
 

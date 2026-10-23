@@ -119,7 +119,7 @@ namespace CrossEnvComponentComparer.Tests.Engine
             Assert.AreEqual(OverallStatus.Aligned, result.Assessment.Status);
             Assert.IsTrue(result.Assessment.SafeToDeploy);
             Assert.AreEqual(1, result.Groups.Count);
-            StringAssert.StartsWith(result.Assessment.Headline, "Aligned");
+            StringAssert.StartsWith(result.Assessment.Headline, "All 3 environments");
         }
 
         [TestMethod]
@@ -131,7 +131,7 @@ namespace CrossEnvComponentComparer.Tests.Engine
             var result = Run();
             Assert.AreEqual(OverallStatus.Aligned, result.Assessment.Status);
             Assert.IsFalse(result.Assessment.SafeToDeploy);
-            StringAssert.StartsWith(result.Assessment.Headline, "Aligned where present");
+            StringAssert.StartsWith(result.Assessment.Headline, "Same version wherever present (1 of 2");
         }
 
         [TestMethod]
@@ -264,6 +264,38 @@ namespace CrossEnvComponentComparer.Tests.Engine
             Assert.AreEqual(ResultState.NoAccess, ErrorClassifier.Classify(new FaultException<OrganizationServiceFault>(
                 new OrganizationServiceFault { ErrorCode = unchecked((int)0x80040220), Message = "denied" }), "forms").State);
             Assert.AreEqual(ResultState.Error, ErrorClassifier.Classify(new InvalidOperationException("boom")).State);
+        }
+
+        [TestMethod]
+        public void OlderPlatformWithoutAColumn_RetriesWithAllColumns()
+        {
+            var xml = TestData.Fixture("form_account_main.xml");
+            var calls = 0;
+            AddEnvironment("OnPrem", f =>
+            {
+                f.Add(TestData.Form(xml, FormId));
+                var inner = f;
+                f.QueryHandler = query =>
+                {
+                    calls++;
+                    var qe = (Microsoft.Xrm.Sdk.Query.QueryExpression)query;
+                    if (!qe.ColumnSet.AllColumns)
+                    {
+                        throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault
+                        {
+                            ErrorCode = unchecked((int)0x80041103),
+                            Message = "'systemform' entity doesn't contain attribute with Name = 'formactivationstate'.",
+                        });
+                    }
+
+                    return new EntityCollection(inner.Table("systemform").ToList());
+                };
+            });
+            AddEnvironment("Online", WithForm(xml));
+
+            var result = Run();
+            Assert.AreEqual(2, result.Assessment.FoundCount);
+            Assert.AreEqual(2, calls, "First attempt fails, retry with all columns succeeds");
         }
 
         [TestMethod]

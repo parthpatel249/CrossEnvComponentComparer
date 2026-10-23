@@ -36,8 +36,26 @@ namespace CrossEnvComponentComparer.Core.Data
             }
         }
 
-        /// <summary>Exact match by id when the preferred id exists here, otherwise by the natural key.</summary>
+        /// <summary>
+        /// Exact match by id when the preferred id exists here, otherwise by the natural key. If the environment's
+        /// platform version lacks one of the requested columns, the query is retried with all columns.
+        /// </summary>
         public static List<Entity> ByIdOrKey(IOrganizationService service, QueryExpression byKey, string idAttribute, Guid? preferredId)
+        {
+            try
+            {
+                return ByIdOrKeyCore(service, byKey, idAttribute, preferredId);
+            }
+            catch (System.ServiceModel.FaultException<OrganizationServiceFault> fault) when (fault.Detail?.ErrorCode == UnknownAttribute && !byKey.ColumnSet.AllColumns)
+            {
+                byKey.ColumnSet = new ColumnSet(true);
+                return ByIdOrKeyCore(service, byKey, idAttribute, preferredId);
+            }
+        }
+
+        private const int UnknownAttribute = unchecked((int)0x80041103);
+
+        private static List<Entity> ByIdOrKeyCore(IOrganizationService service, QueryExpression byKey, string idAttribute, Guid? preferredId)
         {
             if (preferredId.HasValue)
             {
