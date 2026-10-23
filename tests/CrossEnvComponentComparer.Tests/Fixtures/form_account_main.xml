@@ -1,0 +1,93 @@
+<form headerdensity="HighWithControls">
+  <tabs>
+    <tab name="SUMMARY_TAB" id="{e1f2a3b4-0000-4000-8000-000000000001}" IsUserDefined="0" expanded="true" verticallayout="true">
+      <labels>
+        <label description="Summary" languagecode="1033" />
+      </labels>
+      <columns>
+        <column width="34%">
+          <sections>
+            <section name="ACCOUNT_INFORMATION" id="{e1f2a3b4-0000-4000-8000-000000000002}" showlabel="true" showbar="false" columns="1" IsUserDefined="0">
+              <labels>
+                <label description="ACCOUNT INFORMATION" languagecode="1033" />
+              </labels>
+              <rows>
+                <row>
+                  <cell id="{e1f2a3b4-0000-4000-8000-000000000003}" showlabel="true">
+                    <labels>
+                      <label description="Account Name" languagecode="1033" />
+                    </labels>
+                    <control id="name" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="name" disabled="false" uniqueid="{e1f2a3b4-0000-4000-8000-000000000004}" />
+                  </cell>
+                </row>
+                <row>
+                  <cell id="{e1f2a3b4-0000-4000-8000-000000000005}" showlabel="true">
+                    <labels>
+                      <label description="Phone" languagecode="1033" />
+                    </labels>
+                    <control id="telephone1" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="telephone1" disabled="false" />
+                  </cell>
+                </row>
+                <!--EXTRA_ROW-->
+              </rows>
+            </section>
+          </sections>
+        </column>
+        <column width="33%">
+          <sections>
+            <section name="CONTACTS" id="{e1f2a3b4-0000-4000-8000-000000000006}" showlabel="true" columns="1">
+              <labels>
+                <label description="Contacts" languagecode="1033" />
+              </labels>
+              <rows>
+                <row>
+                  <cell id="{e1f2a3b4-0000-4000-8000-000000000007}" rowspan="10">
+                    <labels>
+                      <label description="Contacts" languagecode="1033" />
+                    </labels>
+                    <control id="Contacts" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true">
+                      <parameters>
+                        <ViewId>{00000000-0000-0000-00AA-000010001004}</ViewId>
+                        <IsUserView>false</IsUserView>
+                        <RelationshipName>contact_customer_accounts</RelationshipName>
+                        <TargetEntityType>contact</TargetEntityType>
+                        <RecordsPerPage>10</RecordsPerPage>
+                      </parameters>
+                    </control>
+                  </cell>
+                </row>
+              </rows>
+            </section>
+          </sections>
+        </column>
+      </columns>
+    </tab>
+  </tabs>
+  <header id="{e1f2a3b4-0000-4000-8000-000000000008}" columns="111" celllabelposition="Top" labelwidth="115">
+    <rows>
+      <row>
+        <cell id="{e1f2a3b4-0000-4000-8000-000000000009}" showlabel="true">
+          <labels>
+            <label description="Owner" languagecode="1033" />
+          </labels>
+          <control id="header_ownerid" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ownerid" disabled="false" />
+        </cell>
+      </row>
+    </rows>
+  </header>
+  <formLibraries>
+    <Library name="new_/scripts/account.js" libraryUniqueId="{e1f2a3b4-0000-4000-8000-000000000010}" />
+  </formLibraries>
+  <events>
+    <event name="onload" application="false" active="false">
+      <Handlers>
+        <Handler functionName="Contoso.Account.onLoad" libraryName="new_/scripts/account.js" handlerUniqueId="{e1f2a3b4-0000-4000-8000-000000000011}" enabled="true" parameters="" passExecutionContext="true" />
+      </Handlers>
+    </event>
+    <event name="onchange" application="false" active="false" attribute="telephone1">
+      <Handlers>
+        <Handler functionName="Contoso.Account.onPhoneChange" libraryName="new_/scripts/account.js" handlerUniqueId="{e1f2a3b4-0000-4000-8000-000000000012}" enabled="true" parameters="" passExecutionContext="true" />
+      </Handlers>
+    </event>
+  </events>
+</form>

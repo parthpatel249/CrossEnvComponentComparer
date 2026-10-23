@@ -1,0 +1,70 @@
+<RibbonDefinitions>
+  <RibbonDefinition>
+    <UI>
+      <Ribbon>
+        <Tabs>
+          <Tab Id="Mscrm.Form.account.MainTab">
+            <Groups>
+              <Group Id="Mscrm.Form.account.MainTab.Save">
+                <Controls>
+                  <Button Id="Mscrm.Form.account.SaveAndClose" Command="Mscrm.SaveAndClosePrimary" Sequence="10" LabelText="$Resources:Ribbon.Form.MainTab.Save.SaveAndClose" />
+                  <Button Id="new.account.Button.Approve" Command="new.account.Command.Approve" Sequence="45" LabelText="Approve" />
+                  <!--EXTRA_BUTTON-->
+                </Controls>
+              </Group>
+            </Groups>
+          </Tab>
+        </Tabs>
+      </Ribbon>
+    </UI>
+    <Templates />
+    <CommandDefinitions>
+      <CommandDefinition Id="Mscrm.SaveAndClosePrimary">
+        <EnableRules>
+          <EnableRule Id="Mscrm.AvailableOnForm" />
+        </EnableRules>
+        <DisplayRules>
+          <DisplayRule Id="Mscrm.CanSavePrimary" />
+        </DisplayRules>
+        <Actions>
+          <JavaScriptFunction FunctionName="XrmCore.Commands.Save.saveAndCloseForm" Library="$webresource:Main_system_library.js">
+            <CrmParameter Value="PrimaryControl" />
+          </JavaScriptFunction>
+        </Actions>
+      </CommandDefinition>
+      <CommandDefinition Id="new.account.Command.Approve">
+        <EnableRules>
+          <EnableRule Id="new.account.EnableRule.IsActive" />
+        </EnableRules>
+        <DisplayRules>
+          <DisplayRule Id="Mscrm.CanWritePrimary" />
+        </DisplayRules>
+        <Actions>
+          <JavaScriptFunction FunctionName="Contoso.Account.approve" Library="$webresource:new_/scripts/account.js">
+            <CrmParameter Value="PrimaryControl" />
+          </JavaScriptFunction>
+        </Actions>
+      </CommandDefinition>
+      <!--EXTRA_COMMAND-->
+    </CommandDefinitions>
+    <RuleDefinitions>
+      <TabDisplayRules />
+      <DisplayRules>
+        <DisplayRule Id="Mscrm.CanSavePrimary">
+          <EntityPrivilegeRule PrivilegeType="Write" PrivilegeDepth="Basic" AppliesTo="PrimaryEntity" />
+        </DisplayRule>
+        <DisplayRule Id="Mscrm.CanWritePrimary">
+          <EntityPrivilegeRule PrivilegeType="Write" PrivilegeDepth="Basic" AppliesTo="PrimaryEntity" />
+        </DisplayRule>
+      </DisplayRules>
+      <EnableRules>
+        <EnableRule Id="Mscrm.AvailableOnForm">
+          <FormStateRule State="Create" InvertResult="true" />
+        </EnableRule>
+        <EnableRule Id="new.account.EnableRule.IsActive">
+          <ValueRule Field="statecode" Value="0" />
+        </EnableRule>
+      </EnableRules>
+    </RuleDefinitions>
+  </RibbonDefinition>
+</RibbonDefinitions>

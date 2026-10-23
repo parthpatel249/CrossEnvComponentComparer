@@ -1,0 +1,56 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": { "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_a1b2c" },
+        "api": { "name": "shared_commondataserviceforapps" }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" }
+      },
+      "triggers": {
+        "When_an_account_is_created": {
+          "metadata": { "operationMetadataId": "8f1e1c2a-1111-4c55-9a4e-2b2a5e7d0001" },
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": { "connectionName": "shared_commondataserviceforapps", "operationId": "SubscribeWebhookTrigger", "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps" },
+            "parameters": { "subscriptionRequest/message": 1, "subscriptionRequest/entityname": "account", "subscriptionRequest/scope": 4 },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Condition": {
+          "actions": {
+            "Send_an_email": {
+              "runAfter": {},
+              "metadata": { "operationMetadataId": "8f1e1c2a-1111-4c55-9a4e-2b2a5e7d0002" },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": { "connectionName": "shared_office365", "operationId": "SendEmailV2", "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365" },
+                "parameters": { "emailMessage/To": "sales@contoso.com", "emailMessage/Subject": "New account" }
+              }
+            }
+          },
+          "runAfter": {},
+          "expression": { "and": [ { "equals": [ "@triggerOutputs()?['body/industrycode']", 1 ] } ] },
+          "metadata": { "operationMetadataId": "8f1e1c2a-1111-4c55-9a4e-2b2a5e7d0003" },
+          "type": "If"
+        },
+        "Compose_created_on": {
+          "runAfter": { "Condition": [ "Succeeded" ] },
+          "type": "Compose",
+          "inputs": "2026-01-15T10:00:00Z"
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}
