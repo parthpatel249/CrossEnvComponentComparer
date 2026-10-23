@@ -1,0 +1,20 @@
+# Build output
+bin/
+obj/
+artifacts/
+build/tools/
+*.nupkg
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userprefs
+*.cache
+TestResults/
+
+# XrmToolBox debug root (when running with /overridepath:.)
+**/bin/**/Plugins/
+**/bin/**/Settings/
+**/bin/**/Connections/
+**/bin/**/Logs/

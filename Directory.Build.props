@@ -1,0 +1,18 @@
+<Project>
+  <!-- Single source of truth for the version. The XrmToolBox Tool Library requires
+       the NuGet package version to equal the plugin assembly version. Format: 1.YYYY.M.N -->
+  <PropertyGroup>
+    <Version>1.2026.10.1</Version>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Authors>Parth Patel</Authors>
+    <Company>Parth Patel</Company>
+    <Product>Cross-Environment Component Comparer</Product>
+    <Copyright>Copyright (c) 2026 Parth Patel</Copyright>
+    <!-- Set to the real GitHub repository in Phase 9 (used for the NuGet projectUrl and iconUrl). -->
+    <RepositoryUrl>https://github.com/OWNER/CrossEnvComponentComparer</RepositoryUrl>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

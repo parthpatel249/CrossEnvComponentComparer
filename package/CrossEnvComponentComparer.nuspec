@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Packed by build/build.ps1, which supplies version, configuration, projectUrl, iconUrl and releaseNotes.
+     XrmToolBox Tool Library rules: only our own assembly, under lib\net48\Plugins, dependency id "XrmToolBox",
+     and package version == assembly version. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>CrossEnvComponentComparer</id>
+    <version>$version$</version>
+    <title>Cross-Environment Component Comparer</title>
+    <authors>Parth Patel</authors>
+    <owners>Parth Patel</owners>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="expression">MIT</license>
+    <projectUrl>$projectUrl$</projectUrl>
+    <iconUrl>$iconUrl$</iconUrl>
+    <icon>images\icon.png</icon>
+    <summary>Compare one Dataverse component across many environments and see drift before you deploy.</summary>
+    <description>XrmToolBox tool for Dynamics 365 / Power Platform teams. Pick a form, view, JavaScript web resource, security role, command bar command, plugin step or process, select any of your saved connections or environment groups, and see which environments share the same version, where it has drifted, exactly what differs, who changed it and when, and what a deployment would overwrite. Read-only: it never changes an environment and sends no data anywhere. Export to Excel, CSV or HTML.</description>
+    <releaseNotes>$releaseNotes$</releaseNotes>
+    <tags>XrmToolBox Plugins Dataverse Dynamics365 PowerPlatform Compare Drift ALM Deployment Governance</tags>
+    <dependencies>
+      <dependency id="XrmToolBox" version="1.2025.10.74" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="..\src\CrossEnvComponentComparer\bin\$configuration$\net48\CrossEnvComponentComparer.dll" target="lib\net48\Plugins" />
+    <file src="icon.png" target="images\" />
+  </files>
+</package>
