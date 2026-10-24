@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Drawing;
@@ -8,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using CrossEnvComponentComparer.Connections;
+using CrossEnvComponentComparer.Core.Batch;
 using CrossEnvComponentComparer.Core.Compare;
 using CrossEnvComponentComparer.Core.Data;
 using CrossEnvComponentComparer.Core.Export;
@@ -41,10 +43,17 @@ namespace CrossEnvComponentComparer.Plugin
         private PluginSettings settings = new PluginSettings();
         private CancellationTokenSource runCancellation;
         private bool running;
+        private readonly ComponentDetector detector;
+        private RadioButton singleMode;
+        private RadioButton batchMode;
+        private BatchInputPanel batchInput;
+        private BatchView batchView;
+        private string detectedText;
 
         public ComparerControl()
         {
             engine = new ComparisonEngine(registry);
+            detector = new ComponentDetector(registry);
             BuildUi();
             Load += OnLoad;
         }
@@ -147,25 +156,41 @@ namespace CrossEnvComponentComparer.Plugin
             };
             bigCompareButton.Click += (s, e) => RunComparison();
 
-            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(8, 4, 8, 8) };
+            singleMode = new RadioButton { Text = "One component", AutoSize = true, Checked = true, Margin = new Padding(0, 2, 12, 2) };
+            batchMode = new RadioButton { Text = "Several components", AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+            batchMode.CheckedChanged += (s, e) => SetMode(batchMode.Checked);
+            var modeRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
+            modeRow.Controls.Add(singleMode);
+            modeRow.Controls.Add(batchMode);
+
+            batchInput = new BatchInputPanel(registry.All) { Dock = DockStyle.Fill, Visible = false };
+            batchInput.DetectRequested += (s, e) => DetectOnly();
+
+            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Padding = new Padding(8, 4, 8, 8) };
+            left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             left.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
             left.Controls.Add(Heading("1. Component"), 0, 0);
-            left.Controls.Add(componentSelector, 0, 1);
-            left.Controls.Add(Heading("2. Environments"), 0, 2);
-            left.Controls.Add(environmentSelector, 0, 3);
-            left.Controls.Add(bigCompareButton, 0, 4);
+            left.Controls.Add(modeRow, 0, 1);
+            left.Controls.Add(componentSelector, 0, 2);
+            left.Controls.Add(batchInput, 0, 3);
+            left.Controls.Add(Heading("2. Environments"), 0, 4);
+            left.Controls.Add(environmentSelector, 0, 5);
+            left.Controls.Add(bigCompareButton, 0, 6);
             componentSelector.Dock = DockStyle.Fill;
 
             resultsView = new ResultsView();
             resultsView.ConnectRequested += (s, env) => AddAdditionalOrganization();
+            batchView = new BatchView { Visible = false };
 
             split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1 };
             split.Panel1.Controls.Add(left);
             split.Panel2.Controls.Add(resultsView);
+            split.Panel2.Controls.Add(batchView);
 
             Controls.Add(split);
             Controls.Add(toolbar);
@@ -200,8 +225,28 @@ namespace CrossEnvComponentComparer.Plugin
                 Name = settings.LastName,
                 SubType = settings.LastSubType,
             });
+            batchInput.InputText = settings.LastBatchText;
             ReloadConnections(settings.SelectedConnections);
             resultsView.ShowIdle();
+            batchMode.Checked = settings.BatchMode;
+            SetMode(settings.BatchMode);
+        }
+
+        private bool IsBatch => batchMode.Checked;
+
+        private void SetMode(bool batch)
+        {
+            componentSelector.Visible = !batch;
+            batchInput.Visible = batch;
+            resultsView.Visible = !batch;
+            batchView.Visible = batch;
+            compareButton.ToolTipText = batch ? "Compare all the components you entered across the ticked environments" : "Compare the component across the ticked environments";
+            bigCompareButton.Text = batch ? "▶  Compare all" : "▶  Compare";
+            exportButton.Enabled = !running && (batch ? batchView.Result != null : resultsView.Result != null);
+            if (batch)
+            {
+                batchView.ShowIdle();
+            }
         }
 
         private void ReloadConnections(System.Collections.Generic.IEnumerable<Guid> selection = null)
@@ -226,7 +271,9 @@ namespace CrossEnvComponentComparer.Plugin
             compareButton.Enabled = !value;
             bigCompareButton.Enabled = !value;
             cancelButton.Enabled = value;
-            exportButton.Enabled = !value && resultsView.Result != null;
+            singleMode.Enabled = !value;
+            batchMode.Enabled = !value;
+            exportButton.Enabled = !value && (IsBatch ? batchView.Result != null : resultsView.Result != null);
         }
 
         // ---------------------------------------------------------------- Compare
@@ -235,6 +282,12 @@ namespace CrossEnvComponentComparer.Plugin
         {
             if (running)
             {
+                return;
+            }
+
+            if (IsBatch)
+            {
+                RunBatch();
                 return;
             }
 
@@ -336,6 +389,242 @@ namespace CrossEnvComponentComparer.Plugin
         {
             runCancellation?.Cancel();
             CancelWorker();
+        }
+
+        // ---------------------------------------------------------------- Several components (batch)
+
+        /// <summary>Signals sent from the background batch run to the UI thread.</summary>
+        private sealed class BatchStarted
+        {
+            public BatchStarted(List<BatchItem> items)
+            {
+                Items = items;
+            }
+
+            public List<BatchItem> Items { get; }
+        }
+
+        private List<BatchToken> ReadBatchTokens()
+        {
+            var tokens = BatchParser.Parse(batchInput.InputText, registry.All);
+            if (tokens.Count == 0)
+            {
+                Inform("Type the components to compare in the box on the left, separated by ';' or one per line.\n\n" +
+                       "For example:\nAccount; Active Accounts; new_/scripts/account.js; Salesperson; Account - Credit check");
+            }
+
+            return tokens;
+        }
+
+        private bool EnsureEnvironments(int minimum)
+        {
+            if (environmentSelector.Connections.Count == 0)
+            {
+                Inform("You have no saved connections yet. The XrmToolBox connection dialog opens now: add your environments there, then try again.");
+                AddAdditionalOrganization();
+                return false;
+            }
+
+            if (environmentSelector.Selected.Count < minimum)
+            {
+                Inform(minimum == 1
+                    ? "Tick at least one environment. Names are looked up in the ticked environments, first one first."
+                    : "Tick at least two environments (or a group) in '2. Environments' to compare.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private List<EnvironmentRef> SelectedEnvironmentRefs()
+        {
+            return environmentSelector.Selected.Select(c => new EnvironmentRef(c.Id, c.Name, c.Url, environmentSelector.GroupsOf(c))).ToList();
+        }
+
+        private bool ConfirmSlow(IEnumerable<BatchToken> tokens)
+        {
+            var ribbon = registry.Get(ComponentType.RibbonCommand).Info;
+            return !tokens.Any(t => t.ExplicitType == ComponentType.RibbonCommand)
+                   || MessageBox.Show(this, ribbon.SlowWarning + "\n\nContinue?", ToolInfo.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK;
+        }
+
+        /// <summary>"Detect types": look the names up and show what will be compared, without comparing yet.</summary>
+        private void DetectOnly()
+        {
+            if (running)
+            {
+                return;
+            }
+
+            var tokens = ReadBatchTokens();
+            if (tokens.Count == 0 || !EnsureEnvironments(1))
+            {
+                return;
+            }
+
+            var environments = SelectedEnvironmentRefs();
+            var text = batchInput.Normalized;
+            runCancellation = new CancellationTokenSource();
+            var token = runCancellation.Token;
+            SetRunning(true);
+            batchView.ShowDetecting();
+            WorkAsync(new WorkAsyncInfo
+            {
+                Message = $"Detecting the type of {tokens.Count} component(s)…",
+                IsCancelable = true,
+                Work = (worker, args) =>
+                {
+                    var task = Task.Run(() => detector.Detect(tokens, environments, Connect, m => worker.ReportProgress(0, m), token));
+                    while (!task.Wait(250))
+                    {
+                        if (worker.CancellationPending)
+                        {
+                            runCancellation.Cancel();
+                        }
+                    }
+
+                    args.Result = task.Result;
+                },
+                ProgressChanged = e =>
+                {
+                    if (e.UserState is string message)
+                    {
+                        SetWorkingMessage(message, 340, 150);
+                    }
+                },
+                PostWorkCallBack = e =>
+                {
+                    SetRunning(false);
+                    if (e.Error != null)
+                    {
+                        ShowErrorDialog(e.Error, "Detection failed");
+                        return;
+                    }
+
+                    detectedText = text;
+                    batchView.ShowDetection((IReadOnlyList<TokenDetection>)e.Result);
+                },
+            });
+        }
+
+        /// <summary>Compare all: detect types (unless already detected for this exact text), then compare every ticked component.</summary>
+        private void RunBatch()
+        {
+            var tokens = ReadBatchTokens();
+            if (tokens.Count == 0 || !EnsureEnvironments(2) || !ConfirmSlow(tokens))
+            {
+                return;
+            }
+
+            var environments = SelectedEnvironmentRefs();
+            var text = batchInput.Normalized;
+            var reuse = batchView.Detections != null && detectedText == text;
+            var chosen = reuse ? batchView.SelectedItems() : null;
+            if (reuse && chosen.Count == 0)
+            {
+                Inform("No component is ticked in 'Components to compare'. Tick at least one, or change the list on the left.");
+                return;
+            }
+
+            SaveSettings();
+            var options = settings.ToOptions();
+            var maxParallel = settings.MaxParallel;
+            var known = batchView.Detections;
+            runCancellation = new CancellationTokenSource();
+            var token = runCancellation.Token;
+            SetRunning(true);
+            if (!reuse)
+            {
+                batchView.ShowDetecting();
+            }
+
+            LogInfo($"Batch: {tokens.Count} entr(ies) across {environments.Count} environment(s): {string.Join("; ", tokens.Select(t => t.Raw))}");
+            WorkAsync(new WorkAsyncInfo
+            {
+                Message = reuse ? $"Comparing {chosen.Count} component(s)…" : "Detecting component types…",
+                IsCancelable = true,
+                Work = (worker, args) =>
+                {
+                    var task = Task.Run(() =>
+                    {
+                        var detections = reuse ? known : detector.Detect(tokens, environments, Connect, m => worker.ReportProgress(0, m), token);
+                        if (!reuse)
+                        {
+                            worker.ReportProgress(0, detections);
+                        }
+
+                        var items = reuse ? chosen : BatchItem.FromDetection(detections);
+                        worker.ReportProgress(0, new BatchStarted(items));
+                        return BatchRunner.Run(engine, items, environments, options, maxParallel, Connect, p => worker.ReportProgress(0, p), token, detections);
+                    });
+                    while (!task.Wait(250))
+                    {
+                        if (worker.CancellationPending)
+                        {
+                            runCancellation.Cancel();
+                        }
+                    }
+
+                    args.Result = task.Result;
+                },
+                ProgressChanged = e =>
+                {
+                    switch (e.UserState)
+                    {
+                        case string message:
+                            SetWorkingMessage(message, 340, 150);
+                            break;
+                        case IReadOnlyList<TokenDetection> detections:
+                            detectedText = text;
+                            batchView.ShowDetection(detections);
+                            break;
+                        case BatchStarted started:
+                            batchView.ShowRunning(started.Items, environments);
+                            break;
+                        case BatchProgress p:
+                            batchView.ShowProgress(p);
+                            if (p.Environment == null && p.Finished == null)
+                            {
+                                SetWorkingMessage($"Component {p.Index + 1} of {p.Count}: {p.Item.Label}…", 340, 150);
+                            }
+
+                            break;
+                    }
+                },
+                PostWorkCallBack = e =>
+                {
+                    SetRunning(false);
+                    if (e.Error != null)
+                    {
+                        LogError("Batch comparison failed: " + e.Error);
+                        ShowErrorDialog(e.Error, "The comparison could not be completed");
+                        return;
+                    }
+
+                    var result = (BatchResult)e.Result;
+                    batchView.ShowResult(result);
+                    exportButton.Enabled = true;
+                    LogInfo($"Batch: {result.Headline} ({result.Duration.TotalSeconds:0.0}s). " +
+                            string.Join("; ", result.Items.Select(i => $"{i.Item.Label} [{i.Item.Description}]={i.StatusText}")));
+                },
+            });
+        }
+
+        private void ExportBatch(string extension, string path)
+        {
+            var batch = batchView.Result;
+            switch (extension)
+            {
+                case "xlsx":
+                    BatchExcelExporter.Export(batch, path);
+                    break;
+                case "csv":
+                    BatchCsvExporter.Export(batch, path);
+                    break;
+                default:
+                    BatchHtmlExporter.Export(batch, path);
+                    break;
+            }
         }
 
         private ServiceAttempt Connect(EnvironmentRef environment)
@@ -514,20 +803,22 @@ namespace CrossEnvComponentComparer.Plugin
         private void Export(string extension)
         {
             var result = resultsView.Result;
-            if (result == null)
+            var batch = batchView.Result;
+            if (IsBatch ? batch == null : result == null)
             {
                 Inform("Run a comparison first.");
                 return;
             }
 
-            var filters = new System.Collections.Generic.Dictionary<string, string>
+            var filters = new Dictionary<string, string>
             {
                 ["xlsx"] = "Excel workbook (*.xlsx)|*.xlsx",
                 ["csv"] = "CSV file (*.csv)|*.csv",
                 ["html"] = "HTML report (*.html)|*.html",
             };
 
-            using (var dialog = new SaveFileDialog { Filter = filters[extension], FileName = ReportText.DefaultFileName(result, extension), Title = "Export comparison" })
+            var fileName = IsBatch ? BatchMatrix.DefaultFileName(batch, extension) : ReportText.DefaultFileName(result, extension);
+            using (var dialog = new SaveFileDialog { Filter = filters[extension], FileName = fileName, Title = "Export comparison" })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -539,6 +830,9 @@ namespace CrossEnvComponentComparer.Plugin
                     var impactSource = resultsView.ImpactSourceId;
                     switch (extension)
                     {
+                        case var _ when IsBatch:
+                            ExportBatch(extension, dialog.FileName);
+                            break;
                         case "xlsx":
                             ExcelExporter.Export(result, dialog.FileName, impactSource);
                             break;
@@ -576,6 +870,8 @@ namespace CrossEnvComponentComparer.Plugin
                 settings.LastSubType = query.SubType;
                 settings.LastName = name;
                 settings.SelectedConnections = environmentSelector.SelectedIds.ToList();
+                settings.BatchMode = IsBatch;
+                settings.LastBatchText = batchInput.InputText;
                 SettingsManager.Instance.Save(GetType(), settings);
             }
             catch (Exception ex)
@@ -597,7 +893,9 @@ namespace CrossEnvComponentComparer.Plugin
         private void ShowHowTo()
         {
             Inform(
-                "1. Component: pick the type, then type the table and name, or click Search to find it in the first ticked environment.\n\n" +
+                "1. Component: pick the type, then type the table and name, or click Search to find it in the first ticked environment.\n" +
+                "   Several components: choose 'Several components' and type the names separated by ';' (or one per line). " +
+                "The type of each one is detected automatically; 'Detect types' shows what will be compared before you run.\n\n" +
                 "2. Environments: tick two or more saved connections. Use Groups… to organise them (Dev, Test, Prod, clients, regions…). " +
                 "Use Add connection… to add a new environment through XrmToolBox.\n\n" +
                 "3. Compare (F5): every environment is read in the background. Environment noise (ids, timestamps, formatting) is ignored.\n\n" +

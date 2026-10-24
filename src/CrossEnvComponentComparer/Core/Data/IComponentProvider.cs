@@ -37,6 +37,15 @@ namespace CrossEnvComponentComparer.Core.Data
         /// <summary>Tables the user needs read access to (used in "No access" guidance).</summary>
         public string RequiredTables { get; set; }
 
+        /// <summary>Whether batch mode looks for this type automatically (false for slow types: they need a type prefix).</summary>
+        public bool AutoDetect { get; set; } = true;
+
+        /// <summary>Order used when one name matches several types (lower = more likely what the user meant).</summary>
+        public int DetectPriority { get; set; }
+
+        /// <summary>Prefixes accepted in batch input, e.g. "form", "view".</summary>
+        public IReadOnlyList<string> Aliases { get; set; } = new List<string>();
+
         public override string ToString()
         {
             return DisplayName;
@@ -82,6 +91,9 @@ namespace CrossEnvComponentComparer.Core.Data
 
         /// <summary>Lists components matching <paramref name="text"/> (part of a name), optionally within <see cref="ComponentQuery.Table"/>.</summary>
         IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max);
+
+        /// <summary>Components whose name is exactly <paramref name="name"/> (optionally on a table). Used to detect types in batch mode.</summary>
+        IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table);
 
         /// <summary>Returns every match for the query in this environment (0, 1 or several), fully normalized.</summary>
         IReadOnlyList<ComponentDefinition> Retrieve(IOrganizationService service, ComponentQuery query, NormalizationOptions options);

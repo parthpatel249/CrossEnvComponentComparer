@@ -68,6 +68,17 @@ Try to find a component that you **know** is different between two environments,
 - [ ] **5.2** Type a name that does not exist anywhere and click **Compare**. A clear "not found" message appears, not an empty screen.
 - [ ] **5.3** Start a comparison and click **Cancel**. It stops cleanly.
 
+## 5b. Several components at once
+
+- [ ] **5b.1** Under **1. Component** choose **Several components**.
+- [ ] **5b.2** Type 5–10 names you know, separated by `;`. For example: a form name, a view name, a script name such as `new_/scripts/x.js`, a security role, a process, and one made-up name.
+- [ ] **5b.3** Click **Detect types**. Each entry shows the type it was matched to, the made-up name shows *not found*, and a name that matches several things (e.g. `Account`) shows more than one row with the most likely one ticked.
+- [ ] **5b.4** Click **Compare all**. The **Results** tab fills one row at a time while XrmToolBox stays usable.
+- [ ] **5b.5** **Environment matrix** shows letters per environment. The same letter means the same version.
+- [ ] **5b.6** Double-click a component. Its full details open: version groups, side-by-side and deployment impact.
+- [ ] **5b.7** **Export → Excel / CSV / HTML** while in this mode. The files contain every component (Excel has Components, Matrix, Environments and Differences sheets).
+- [ ] **5b.8** Close and reopen the tool. Your list of names is still there.
+
 ## 6. Export
 
 - [ ] **6.1** **Export → Excel**. The file opens in Excel **without a repair warning** and has Summary, Environments, Versions and Differences sheets.

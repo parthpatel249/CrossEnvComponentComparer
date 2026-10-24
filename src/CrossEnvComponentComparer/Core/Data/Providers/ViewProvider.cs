@@ -40,7 +40,43 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             SubTypeLabel = "View type",
             SubTypes = QueryTypes.Select(t => new SubTypeOption(t.Key, t.Value)).ToList(),
             RequiredTables = "views (savedquery)",
+            DetectPriority = 1,
+            Aliases = new[] { "view", "savedquery" },
         };
+
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            var q = new QueryExpression("savedquery")
+            {
+                ColumnSet = new ColumnSet("savedqueryid", "name", "returnedtypecode", "querytype", "description", "modifiedon", "ismanaged"),
+                TopCount = 20,
+            };
+            q.Criteria.AddCondition("name", ConditionOperator.Equal, name);
+            if (!string.IsNullOrWhiteSpace(table))
+            {
+                q.Criteria.AddCondition("returnedtypecode", ConditionOperator.Equal, table.Trim().ToLowerInvariant());
+            }
+
+            return service.RetrieveMultiple(q).Entities.Select(ToCandidate)
+                .OrderBy(c => c.SubType == 0 ? 0 : 1)
+                .ToList();
+        }
+
+        private static ComponentCandidate ToCandidate(Entity e)
+        {
+            var type = QueryHelper.Option(e, "querytype");
+            return new ComponentCandidate
+            {
+                Id = e.Id,
+                Name = QueryHelper.String(e, "name"),
+                Table = QueryHelper.String(e, "returnedtypecode"),
+                SubType = type,
+                SubTypeLabel = TypeName(type),
+                Description = QueryHelper.String(e, "description"),
+                ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
+                IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
+            };
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {
@@ -66,21 +102,7 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
                 q.Criteria.AddCondition("querytype", ConditionOperator.Equal, scope.SubType.Value);
             }
 
-            return service.RetrieveMultiple(q).Entities.Select(e =>
-            {
-                var type = QueryHelper.Option(e, "querytype");
-                return new ComponentCandidate
-                {
-                    Id = e.Id,
-                    Name = QueryHelper.String(e, "name"),
-                    Table = QueryHelper.String(e, "returnedtypecode"),
-                    SubType = type,
-                    SubTypeLabel = TypeName(type),
-                    Description = QueryHelper.String(e, "description"),
-                    ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
-                    IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
-                };
-            }).ToList();
+            return service.RetrieveMultiple(q).Entities.Select(ToCandidate).ToList();
         }
 
         public IReadOnlyList<ComponentDefinition> Retrieve(IOrganizationService service, ComponentQuery query, NormalizationOptions options)

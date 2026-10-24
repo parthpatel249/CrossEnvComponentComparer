@@ -48,7 +48,42 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             SubTypeLabel = "Category",
             SubTypes = Categories.Select(c => new SubTypeOption(c.Key, c.Value)).ToList(),
             RequiredTables = "processes (workflow)",
+            DetectPriority = 2,
+            Aliases = new[] { "process", "workflow", "flow", "cloudflow", "businessrule", "business rule", "br", "action", "bpf" },
         };
+
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            var q = new QueryExpression("workflow")
+            {
+                ColumnSet = new ColumnSet("workflowid", "name", "category", "primaryentity", "description", "modifiedon", "ismanaged"),
+                TopCount = 20,
+            };
+            q.Criteria.AddCondition("type", ConditionOperator.Equal, 1);
+            q.Criteria.AddCondition("name", ConditionOperator.Equal, name);
+            if (!string.IsNullOrWhiteSpace(table))
+            {
+                q.Criteria.AddCondition("primaryentity", ConditionOperator.Equal, table.Trim().ToLowerInvariant());
+            }
+
+            return service.RetrieveMultiple(q).Entities.Select(ToCandidate).ToList();
+        }
+
+        private static ComponentCandidate ToCandidate(Entity e)
+        {
+            var category = QueryHelper.Option(e, "category");
+            return new ComponentCandidate
+            {
+                Id = e.Id,
+                Name = QueryHelper.String(e, "name"),
+                Table = QueryHelper.String(e, "primaryentity"),
+                SubType = category,
+                SubTypeLabel = CategoryName(category),
+                Description = QueryHelper.String(e, "description"),
+                ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
+                IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
+            };
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {
@@ -74,21 +109,7 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
                 q.Criteria.AddCondition("primaryentity", ConditionOperator.Equal, scope.Table.Trim().ToLowerInvariant());
             }
 
-            return service.RetrieveMultiple(q).Entities.Select(e =>
-            {
-                var category = QueryHelper.Option(e, "category");
-                return new ComponentCandidate
-                {
-                    Id = e.Id,
-                    Name = QueryHelper.String(e, "name"),
-                    Table = QueryHelper.String(e, "primaryentity"),
-                    SubType = category,
-                    SubTypeLabel = CategoryName(category),
-                    Description = QueryHelper.String(e, "description"),
-                    ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
-                    IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
-                };
-            }).ToList();
+            return service.RetrieveMultiple(q).Entities.Select(ToCandidate).ToList();
         }
 
         public IReadOnlyList<ComponentDefinition> Retrieve(IOrganizationService service, ComponentQuery query, NormalizationOptions options)

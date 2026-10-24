@@ -27,7 +27,25 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             NameLabel = "Step name",
             NameHint = "e.g. Contoso.Plugins.AccountPlugin: Update of account",
             RequiredTables = "plugin registrations (sdkmessageprocessingstep, sdkmessageprocessingstepimage)",
+            DetectPriority = 5,
+            Aliases = new[] { "step", "pluginstep", "plugin step", "plugin" },
         };
+
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            var q = BaseQuery(new ColumnSet("sdkmessageprocessingstepid", "name", "description", "modifiedon", "ismanaged"), table);
+            q.TopCount = 10;
+            q.Criteria.AddCondition("name", ConditionOperator.Equal, name);
+            return service.RetrieveMultiple(q).Entities.Select(e => new ComponentCandidate
+            {
+                Id = e.Id,
+                Name = QueryHelper.String(e, "name"),
+                Table = QueryHelper.Aliased(e, "filter.primaryobjecttypecode") as string,
+                Description = QueryHelper.String(e, "description"),
+                ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
+                IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
+            }).ToList();
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {

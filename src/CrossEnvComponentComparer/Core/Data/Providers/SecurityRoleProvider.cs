@@ -27,7 +27,23 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             NameLabel = "Role name",
             NameHint = "e.g. Salesperson",
             RequiredTables = "security roles (role, roleprivileges, privilege)",
+            DetectPriority = 4,
+            Aliases = new[] { "role", "securityrole", "security role" },
         };
+
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            var q = new QueryExpression("role") { ColumnSet = new ColumnSet("roleid", "name", "modifiedon", "ismanaged"), TopCount = 5 };
+            q.Criteria.AddCondition("name", ConditionOperator.Equal, name);
+            q.Criteria.AddCondition("parentroleid", ConditionOperator.Null);
+            return service.RetrieveMultiple(q).Entities.Select(e => new ComponentCandidate
+            {
+                Id = e.Id,
+                Name = QueryHelper.String(e, "name"),
+                ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
+                IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
+            }).ToList();
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {

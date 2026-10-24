@@ -61,6 +61,36 @@ namespace CrossEnvComponentComparer.UI
             }
         }
 
+        public void ShowBatchIdle()
+        {
+            Apply(SystemColors.Control, SystemColors.ControlText, "ⓘ", "Compare several components at once",
+                "1. Type the component names on the left, separated by ';' or one per line.  2. Tick two or more environments.  3. Click Compare (F5).\n" +
+                "Types are detected automatically. Click 'Detect types' first if you want to check or change what will be compared.");
+        }
+
+        public void ShowMessage(string glyph, string title, string text, bool warning = false)
+        {
+            Apply(warning ? Theme.WarnBack : Theme.MutedBack, warning ? Theme.WarnFore : Theme.MutedFore, glyph, title, text);
+        }
+
+        public void ShowBatch(Core.Batch.BatchResult batch)
+        {
+            var details = string.Join(" · ", batch.Qualifiers);
+            switch (batch.OverallStatus)
+            {
+                case OverallStatus.Aligned:
+                    Apply(Theme.OkBack, Theme.OkFore, "✔", "ALIGNED – " + batch.Headline, "Every compared component has the same version in all environments where it exists.\n" + details);
+                    break;
+                case OverallStatus.Diverged:
+                    Apply(batch.AnyHighDivergence ? Theme.BadBack : Theme.WarnBack, batch.AnyHighDivergence ? Theme.BadFore : Theme.WarnFore, "⚠", "DIVERGED – " + batch.Headline,
+                        "Some components differ between environments. Deploying them may overwrite environment-specific changes. Double-click a component for details.\n" + details);
+                    break;
+                default:
+                    Apply(Theme.MutedBack, Theme.MutedFore, "?", batch.Headline, details);
+                    break;
+            }
+        }
+
         private void Apply(Color back, Color fore, string glyph, string title, string text)
         {
             BackColor = back;

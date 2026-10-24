@@ -32,11 +32,45 @@ Components drift between Dev, Test, UAT, Training, Production and client- or reg
 - **Audit**: last modified date, modified by and managed/unmanaged for each environment.
 - **Deployment impact (blast radius)**: pick a source environment and see which targets would be updated, created, left unchanged, or have local changes that may be overwritten.
 - **Clear error handling**: *Not found*, *No access*, *Sign-in required* and *Unreachable* are reported per environment, with guidance, and never stop the rest of the comparison.
+- **Several components at once**: type a list such as `Account; Active Accounts; new_/scripts/account.js; Salesperson`. The type of each entry is detected automatically. You get one result per component and a component × environment matrix (see [below](#several-components-at-once)).
 - **Export** to Excel, CSV or a printable HTML report for release reviews and change advisory boards.
 
 | Environments | Deployment impact | Side-by-side |
 |---|---|---|
 | ![Environments](docs/images/2-environments.png) | ![Impact](docs/images/3-deployment-impact.png) | ![Side by side](docs/images/4-side-by-side.png) |
+
+## Several components at once
+
+Choose **Several components** under *1. Component*. Type the names separated by `;` or one per line, then click **Compare all**.
+
+```
+Account; Active Accounts; new_/scripts/account.js; Salesperson; Account - Credit check
+```
+
+**How the type is detected:**
+- Each name is looked up (exact match) in the ticked environments, first environment first. If a name is not found there, the next environment is tried.
+- The lookup covers forms, views, web resources (unique or display name), security roles, processes, plugin steps and modern commands.
+- When one name matches several components, for example a main form and a quick-create form both called *Account*, the most likely one is ticked and the others are listed so you can tick them too.
+- When two entries point to the same component, it is compared once.
+- Entries that match nothing are reported as *not recognised*, never silently dropped.
+
+**Optional precision:** add a type prefix and/or a table.
+
+| You type | Meaning |
+|---|---|
+| `view:Active Accounts@account` | only the view of that name on the account table |
+| `Account@account` | anything named Account on the account table |
+| `form:`, `view:`, `js:`, `role:`, `step:`, `process:`, `modern:` | force the type |
+| `ribbon:new.account.Command.Approve@account` | classic ribbon command (always needs the `ribbon:` prefix, because building a ribbon takes minutes) |
+
+Click **Detect types** to see what will be compared before running. Results are shown in three tabs:
+- **Results**: one row per component with its status, the environments where it differs, and a summary of the differences. Double-click a row for the full single-component view: version groups, side-by-side and deployment impact.
+- **Environment matrix**: which version each environment has. The same letter means the same version, and green ✓ marks the baseline.
+- **Components to compare**: what each entry was matched to.
+
+| Detected types | Results | Environment matrix |
+|---|---|---|
+| ![Detection](docs/images/5-batch-detection.png) | ![Batch results](docs/images/6-batch-results.png) | ![Matrix](docs/images/7-batch-matrix.png) |
 
 ## Install
 
@@ -44,7 +78,7 @@ In XrmToolBox open **Tool Library**, search for **Cross-Environment Component Co
 
 ## Use
 
-1. **Component**: choose the type, enter the table and name, or click **Search…** to find it in the first ticked environment.
+1. **Component**: choose the type, enter the table and name, or click **Search…** to find it in the first ticked environment. Alternatively choose **Several components** and type a list.
 2. **Environments**: tick two or more saved connections or groups. **Add connection…** opens the XrmToolBox connection dialog.
 3. Click **Compare** (or press **F5**).
 

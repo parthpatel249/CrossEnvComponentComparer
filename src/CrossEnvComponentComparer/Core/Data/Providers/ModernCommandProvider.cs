@@ -31,7 +31,25 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             NameLabel = "Command unique name",
             NameHint = "e.g. new_Account|NoRelationship|Form|new_approve",
             RequiredTables = "modern commands (appaction)",
+            DetectPriority = 6,
+            Aliases = new[] { "modern", "moderncommand", "modern command", "appaction" },
         };
+
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            var q = new QueryExpression("appaction") { ColumnSet = new ColumnSet("appactionid", "uniquename", "name", "modifiedon", "ismanaged"), TopCount = 10 };
+            var either = q.Criteria.AddFilter(LogicalOperator.Or);
+            either.AddCondition("uniquename", ConditionOperator.Equal, name);
+            either.AddCondition("name", ConditionOperator.Equal, name);
+            return service.RetrieveMultiple(q).Entities.Select(e => new ComponentCandidate
+            {
+                Id = e.Id,
+                Name = QueryHelper.String(e, "uniquename") ?? QueryHelper.String(e, "name"),
+                Description = QueryHelper.String(e, "name"),
+                ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
+                IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
+            }).ToList();
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {

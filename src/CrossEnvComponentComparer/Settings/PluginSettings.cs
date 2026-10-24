@@ -34,6 +34,11 @@ namespace CrossEnvComponentComparer.Settings
 
         public int MaxParallel { get; set; } = 4;
 
+        /// <summary>True when the user last worked in "several components" mode.</summary>
+        public bool BatchMode { get; set; }
+
+        public string LastBatchText { get; set; }
+
         public NormalizationOptions ToOptions()
         {
             return new NormalizationOptions

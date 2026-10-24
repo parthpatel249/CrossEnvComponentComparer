@@ -9,5 +9,6 @@ First release.
 - Deployment impact: what deploying from one environment would update, create or overwrite in the others.
 - Reports missing components, missing permissions and unreachable environments per environment, without stopping the run.
 - Configurable environment groups that can be exported and shared with a team.
-- Export to Excel, CSV and HTML.
+- Several components at once: enter a list separated by ';', with automatic type detection, optional `type:` prefixes and `@table` suffixes, duplicate detection, a results grid, a component × environment matrix and drill-down to each component.
+- Export to Excel, CSV and HTML (single component or batch).
 - Read-only by design: no writes, no external services, no stored credentials.

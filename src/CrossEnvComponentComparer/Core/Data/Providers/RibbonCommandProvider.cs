@@ -41,7 +41,16 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             SlowWarning = "Dataverse builds classic ribbons on request. This can take 1–3 minutes per environment. Results are cached for 15 minutes.",
             Timeout = TimeSpan.FromMinutes(6),
             RequiredTables = "the table's metadata (RetrieveEntityRibbon)",
+            AutoDetect = false,
+            DetectPriority = 9,
+            Aliases = new[] { "ribbon", "command", "ribboncommand", "button" },
         };
+
+        /// <summary>Not auto-detected (building a ribbon takes minutes): batch input must use the "ribbon:" prefix.</summary>
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            return new List<ComponentCandidate>();
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {

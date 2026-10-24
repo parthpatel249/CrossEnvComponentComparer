@@ -48,7 +48,40 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
             SubTypeLabel = "Web resource type",
             SubTypes = Types.Select(t => new SubTypeOption(t.Key, t.Value)).ToList(),
             RequiredTables = "web resources (webresource)",
+            DetectPriority = 3,
+            Aliases = new[] { "js", "script", "webresource", "web resource", "wr" },
         };
+
+        /// <summary>Exact unique name, or exact display name (the unique name is what gets compared).</summary>
+        public IReadOnlyList<ComponentCandidate> FindByName(IOrganizationService service, string name, string table)
+        {
+            var q = new QueryExpression("webresource")
+            {
+                ColumnSet = new ColumnSet("webresourceid", "name", "displayname", "webresourcetype", "modifiedon", "ismanaged"),
+                TopCount = 20,
+            };
+            var either = q.Criteria.AddFilter(LogicalOperator.Or);
+            either.AddCondition("name", ConditionOperator.Equal, name);
+            either.AddCondition("displayname", ConditionOperator.Equal, name);
+            return service.RetrieveMultiple(q).Entities.Select(ToCandidate)
+                .OrderBy(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ToList();
+        }
+
+        private static ComponentCandidate ToCandidate(Entity e)
+        {
+            var type = QueryHelper.Option(e, "webresourcetype");
+            return new ComponentCandidate
+            {
+                Id = e.Id,
+                Name = QueryHelper.String(e, "name"),
+                SubType = type,
+                SubTypeLabel = TypeName(type),
+                Description = QueryHelper.String(e, "displayname"),
+                ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
+                IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
+            };
+        }
 
         public IReadOnlyList<ComponentCandidate> Search(IOrganizationService service, ComponentQuery scope, string text, int max)
         {
@@ -71,20 +104,7 @@ namespace CrossEnvComponentComparer.Core.Data.Providers
                 q.Criteria.AddCondition("webresourcetype", ConditionOperator.Equal, scope.SubType.Value);
             }
 
-            return service.RetrieveMultiple(q).Entities.Select(e =>
-            {
-                var type = QueryHelper.Option(e, "webresourcetype");
-                return new ComponentCandidate
-                {
-                    Id = e.Id,
-                    Name = QueryHelper.String(e, "name"),
-                    SubType = type,
-                    SubTypeLabel = TypeName(type),
-                    Description = QueryHelper.String(e, "displayname"),
-                    ModifiedOn = e.GetAttributeValue<DateTime?>("modifiedon"),
-                    IsManaged = e.GetAttributeValue<bool?>("ismanaged"),
-                };
-            }).ToList();
+            return service.RetrieveMultiple(q).Entities.Select(ToCandidate).ToList();
         }
 
         public IReadOnlyList<ComponentDefinition> Retrieve(IOrganizationService service, ComponentQuery query, NormalizationOptions options)

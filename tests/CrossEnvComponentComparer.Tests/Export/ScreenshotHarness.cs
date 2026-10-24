@@ -109,6 +109,32 @@ namespace CrossEnvComponentComparer.Tests.Export
                 tabs.SelectedIndex = 2;
                 Application.DoEvents();
                 Save(form, Path.Combine(output, "3-deployment-impact.png"));
+
+                // Several components (batch) mode
+                var lab = new Batch.BatchTests.Lab(rich: true);
+                var registry = ProviderRegistry.CreateDefault();
+                var tokens = Core.Batch.BatchParser.Parse(Batch.BatchTests.Input, registry.All);
+                var detections = new Core.Batch.ComponentDetector(registry).Detect(tokens, lab.Environments, lab.Connect);
+                var batch = lab.Run(Batch.BatchTests.Input);
+                ((RadioButton)Field(control, "batchMode")).Checked = true;
+                ((BatchInputPanel)Field(control, "batchInput")).InputText = Batch.BatchTests.Input.Replace(";\n", ";\r\n");
+                var batchConnections = lab.Environments
+                    .Select(e => new CrossEnvComponentComparer.Connections.SavedConnection(e.Id, "Contoso " + e.Name, "Default", e.Url, null))
+                    .ToList();
+                environments.SetData(batchConnections, new List<CrossEnvComponentComparer.Settings.EnvironmentGroup>(), batchConnections.Select(c => c.Id));
+                var batchView = (BatchView)Field(control, "batchView");
+                batchView.ShowDetection(detections);
+                Application.DoEvents();
+                Save(form, Path.Combine(output, "5-batch-detection.png"));
+
+                batchView.ShowRunning(Core.Batch.BatchItem.FromDetection(detections), lab.Environments);
+                batchView.ShowResult(batch);
+                Application.DoEvents();
+                Save(form, Path.Combine(output, "6-batch-results.png"));
+
+                batchView.Controls.OfType<TabControl>().Single().SelectedIndex = 2;
+                Application.DoEvents();
+                Save(form, Path.Combine(output, "7-batch-matrix.png"));
                 form.Hide();
             }
 

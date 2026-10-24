@@ -30,7 +30,7 @@ namespace CrossEnvComponentComparer.Tests.Fakes
         /// <summary>When set, every call throws this exception (simulates unreachable or no-access environments).</summary>
         public Func<Exception> FailWith { get; set; }
 
-        /// <summary>Optional override for RetrieveMultiple, e.g. to answer FetchXML queries.</summary>
+        /// <summary>Optional override for RetrieveMultiple (e.g. joined queries). Return null to fall back to the default handling.</summary>
         public Func<QueryBase, EntityCollection> QueryHandler { get; set; }
 
         public FakeOrganizationService Add(Entity entity)
@@ -70,9 +70,10 @@ namespace CrossEnvComponentComparer.Tests.Fakes
         public EntityCollection RetrieveMultiple(QueryBase query)
         {
             Hit();
-            if (QueryHandler != null)
+            var handled = QueryHandler?.Invoke(query);
+            if (handled != null)
             {
-                return QueryHandler(query);
+                return handled;
             }
 
             if (query is QueryExpression qe)
