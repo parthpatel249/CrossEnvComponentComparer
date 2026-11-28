@@ -10,8 +10,8 @@
     <Company>Parth Patel</Company>
     <Product>Cross-Environment Component Comparer</Product>
     <Copyright>Copyright (c) 2026 Parth Patel</Copyright>
-    <!-- Set to the real GitHub repository in Phase 9 (used for the NuGet projectUrl and iconUrl). -->
-    <RepositoryUrl>https://github.com/OWNER/CrossEnvComponentComparer</RepositoryUrl>
+    <!-- Public GitHub repository (used for the NuGet projectUrl and iconUrl). Keep in sync with ToolInfo.ProjectUrl. -->
+    <RepositoryUrl>https://github.com/parthpatel249/CrossEnvComponentComparer</RepositoryUrl>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
   </PropertyGroup>

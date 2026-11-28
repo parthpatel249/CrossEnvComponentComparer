@@ -27,8 +27,8 @@ namespace CrossEnvComponentComparer.Plugin
     {
         public const string Name = "Cross-Environment Component Comparer";
 
-        // Set to the real repository in Phase 9 (also in Directory.Build.props).
-        public const string ProjectUrl = "https://github.com/OWNER/CrossEnvComponentComparer";
+        // Public repository (keep in sync with RepositoryUrl in Directory.Build.props).
+        public const string ProjectUrl = "https://github.com/parthpatel249/CrossEnvComponentComparer";
 
         public const string Description =
             "Compare a form, view, script, security role, command, plugin step or process across many environments. " +
